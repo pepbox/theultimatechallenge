@@ -1,6 +1,8 @@
+const mongoose = require('mongoose');
 const Team = require('../../../theUltimateChallenge/models/teamSchema');
 const Player = require('../../../theUltimateChallenge/models/playerSchema');
 const TheUltimateChallenge = require('../../../theUltimateChallenge/models/TheUltimateChallenge');
+const Question = require('../../../theUltimateChallenge/models/questionSchema');
 const jwt = require('jsonwebtoken');
 const archiver = require('archiver');
 const { listObjects, getFileStream, uploadFile } = require('../../../../services/s3/s3Service');
@@ -122,8 +124,8 @@ const getGameSettingsData = async (req, res) => {
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
         const { sessionId } = req.query;
-        if (!sessionId) {
-            return res.status(400).json({ error: 'sessionId is required' });
+        if (!sessionId || !mongoose.Types.ObjectId.isValid(sessionId)) {
+            return res.status(400).json({ error: 'Valid sessionId is required' });
         }
 
         const session = await TheUltimateChallenge.findById(sessionId);
@@ -189,8 +191,8 @@ const updateSessionBranding = async (req, res) => {
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
         const { sessionId, companyName } = req.body;
 
-        if (!sessionId) {
-            return res.status(400).json({ error: 'sessionId is required' });
+        if (!sessionId || !mongoose.Types.ObjectId.isValid(sessionId)) {
+            return res.status(400).json({ error: 'Valid sessionId is required' });
         }
 
         // 2. Fetch session
@@ -296,8 +298,8 @@ const downloadSessionData = async (req, res) => {
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
         // Validate sessionId
-        if (!sessionId) {
-            return res.status(400).json({ error: 'sessionId is required' });
+        if (!sessionId || !mongoose.Types.ObjectId.isValid(sessionId)) {
+            return res.status(400).json({ error: 'Valid sessionId is required' });
         }
 
         // Verify session exists
@@ -430,8 +432,21 @@ const getBase64Image = async (url) => {
 
     if (buffer) {
         try {
-            const base64 = Buffer.from(buffer).toString('base64');
-            return `data:${contentType};base64,${base64}`;
+            let finalBuffer = buffer;
+            let finalContentType = contentType;
+            try {
+                const sharp = require('sharp');
+                finalBuffer = await sharp(buffer)
+                    .resize({ width: 700, withoutEnlargement: true })
+                    .jpeg({ quality: 80 })
+                    .toBuffer();
+                finalContentType = 'image/jpeg';
+            } catch (sharpErr) {
+                // Keep original buffer if sharp fails or doesn't support format
+            }
+
+            const base64 = Buffer.from(finalBuffer).toString('base64');
+            return `data:${finalContentType};base64,${base64}`;
         } catch (base64Err) {
             console.error(`Error converting buffer to base64: ${url}`, base64Err.message);
         }
@@ -449,9 +464,10 @@ const getPopulatedQuestionsForSession = async (req, res) => {
 
         jwt.verify(token, process.env.JWT_SECRET);
         const { sessionId } = req.params;
+        const requestedLevel = req.query.level ? String(req.query.level) : null;
 
-        if (!sessionId) {
-            return res.status(400).json({ error: 'sessionId is required' });
+        if (!sessionId || !mongoose.Types.ObjectId.isValid(sessionId)) {
+            return res.status(400).json({ error: 'Valid sessionId is required' });
         }
 
         const session = await TheUltimateChallenge.findById(sessionId);
@@ -459,13 +475,20 @@ const getPopulatedQuestionsForSession = async (req, res) => {
             return res.status(404).json({ error: 'Session not found' });
         }
 
-        // Dynamically build populate options up to the number of levels in this session
+        // Dynamically build populate options: only for requested level or up to numberOfLevels
         const populatePaths = [];
-        for (let l = 1; l <= session.numberOfLevels; l++) {
+        if (requestedLevel) {
             populatePaths.push({
-                path: `selectedQuestions.${l}`,
+                path: `selectedQuestions.${requestedLevel}`,
                 model: 'Question'
             });
+        } else {
+            for (let l = 1; l <= session.numberOfLevels; l++) {
+                populatePaths.push({
+                    path: `selectedQuestions.${l}`,
+                    model: 'Question'
+                });
+            }
         }
         await TheUltimateChallenge.populate(session, populatePaths);
 
@@ -479,8 +502,8 @@ const getPopulatedQuestionsForSession = async (req, res) => {
             })());
         }
 
-        for (let level = 1; level <= session.numberOfLevels; level++) {
-            const strLevel = level.toString();
+        const levelsToProcess = requestedLevel ? [requestedLevel] : Object.keys(sessionObj.selectedQuestions || {});
+        for (const strLevel of levelsToProcess) {
             if (sessionObj.selectedQuestions && sessionObj.selectedQuestions[strLevel]) {
                 const questions = sessionObj.selectedQuestions[strLevel];
                 questions.forEach(q => {
@@ -522,8 +545,8 @@ const createTeams = async (req, res) => {
         }
 
         const { sessionId, type = 'number', count, colors } = req.body;
-        if (!sessionId) {
-            return res.status(400).json({ error: 'sessionId is required' });
+        if (!sessionId || !mongoose.Types.ObjectId.isValid(sessionId)) {
+            return res.status(400).json({ error: 'Valid sessionId is required' });
         }
 
         const session = await TheUltimateChallenge.findById(sessionId);
@@ -629,8 +652,8 @@ const getPendingVerifications = async (req, res) => {
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
         const { sessionId } = req.params;
 
-        if (!sessionId) {
-            return res.status(400).json({ error: 'sessionId is required' });
+        if (!sessionId || !mongoose.Types.ObjectId.isValid(sessionId)) {
+            return res.status(400).json({ error: 'Valid sessionId is required' });
         }
 
         const session = await TheUltimateChallenge.findById(sessionId);

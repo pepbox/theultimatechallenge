@@ -50,12 +50,18 @@ export default function GamePDFView() {
     const fetchData = async () => {
       try {
         setLoading(true);
+        const adminToken = localStorage.getItem("admin_token");
         const response = await axios.get(
           `${import.meta.env.VITE_BACKEND_BASE_URL}/api/v1/admin/session/${sessionId}/populated-questions`,
-          { withCredentials: true }
+          {
+            params: { level },
+            withCredentials: true,
+            headers: adminToken ? { Authorization: `Bearer ${adminToken}` } : {},
+          }
         );
         if (response.data.success) {
-          const allQuestions = response.data.data.selectedQuestions[level] || [];
+          const rawQuestions = response.data.data.selectedQuestions[level] || [];
+          const allQuestions = rawQuestions.filter((q) => q && typeof q === "object");
           setQuestions(allQuestions);
           setSessionInfo({
             companyName: response.data.data.companyName,
@@ -66,7 +72,7 @@ export default function GamePDFView() {
         }
       } catch (err) {
         console.error("Error fetching PDF questions:", err);
-        setError(err.response?.data?.error || "Error loading questions");
+        setError(err.response?.data?.error || err.message || "Error loading questions");
       } finally {
         setLoading(false);
       }
@@ -187,7 +193,9 @@ export default function GamePDFView() {
         backgroundColor: "#ffffff",
         logging: false,
         width: element.clientWidth,
-        height: element.clientHeight
+        height: element.clientHeight,
+        scrollX: 0,
+        scrollY: 0,
       });
 
       const imgData = canvas.toDataURL("image/jpeg", 0.95);

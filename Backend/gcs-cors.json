@@ -1,0 +1,13 @@
+[
+  {
+    "origin": [
+      "https://theultimatechallenge.techteamactivity.com",
+      "https://theultimatechallenge.pages.dev",
+      "http://localhost:5173",
+      "http://localhost:5174"
+    ],
+    "method": ["GET", "HEAD"],
+    "responseHeader": ["Content-Type", "Content-Length"],
+    "maxAgeSeconds": 3600
+  }
+]

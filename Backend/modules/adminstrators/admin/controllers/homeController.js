@@ -5,7 +5,7 @@ const TheUltimateChallenge = require('../../../theUltimateChallenge/models/TheUl
 const Question = require('../../../theUltimateChallenge/models/questionSchema');
 const jwt = require('jsonwebtoken');
 const archiver = require('archiver');
-const { listObjects, getFileStream, uploadFile } = require('../../../../services/s3/s3Service');
+const { listObjects, getFileStream, uploadFile, downloadFile, getKeyCandidatesFromUrl } = require('../../../../services/storage/storageService');
 
 const getAdminToken = (req) => {
     const authHeader = req.headers.authorization;
@@ -375,50 +375,27 @@ const getBase64Image = async (url) => {
     let contentType = 'image/png';
 
     try {
-        let bucketName = process.env.AWS_S3_BUCKET_NAME;
-        if (bucketName) {
-            bucketName = bucketName.replace(/['"]/g, '').trim();
+        // Our bucket's URLs (GCS, or legacy S3 URLs whose files were copied to GCS
+        // with identical keys) are read straight from the bucket.
+        const candidates = getKeyCandidatesFromUrl(url);
+        for (const key of candidates) {
+            try {
+                const obj = await downloadFile(key);
+                buffer = obj.Body;
+                contentType = obj.ContentType || 'image/png';
+                break;
+            } catch (_) {
+                // try next candidate
+            }
         }
-        
-        // Check if URL is an S3 URL for our bucket
-        if (bucketName && url.includes(bucketName)) {
-            let key = '';
-            const hostAndPath = url.split('.amazonaws.com/');
-            if (hostAndPath.length > 1) {
-                key = decodeURIComponent(hostAndPath[1]);
-            } else {
-                const parts = url.split(`/${bucketName}/`);
-                if (parts.length > 1) {
-                    key = decodeURIComponent(parts[1]);
-                }
-            }
-
-            if (key) {
-                // Try original key
-                try {
-                    const { downloadFile } = require('../../../../services/s3/s3Service');
-                    const s3Obj = await downloadFile(key);
-                    buffer = s3Obj.Body;
-                    contentType = s3Obj.ContentType || 'image/png';
-                } catch (s3Err) {
-                    // Try replacing '+' with space
-                    try {
-                        const spaceKey = key.replace(/\+/g, ' ');
-                        const { downloadFile } = require('../../../../services/s3/s3Service');
-                        const s3Obj = await downloadFile(spaceKey);
-                        buffer = s3Obj.Body;
-                        contentType = s3Obj.ContentType || 'image/png';
-                    } catch (s3Err2) {
-                        console.warn(`S3 download failed for key "${key}" and "${key.replace(/\+/g, ' ')}", falling back to HTTP GET`);
-                    }
-                }
-            }
+        if (candidates.length && !buffer) {
+            console.warn(`Storage download failed for keys ${JSON.stringify(candidates)}, falling back to HTTP GET`);
         }
     } catch (err) {
-        console.warn("Error checking S3 bucket key:", err.message);
+        console.warn("Error reading image from storage bucket:", err.message);
     }
 
-    // Fallback to axios if not fetched from S3
+    // Fallback to plain HTTP GET if not fetched from the bucket
     if (!buffer) {
         try {
             const axios = require('axios');

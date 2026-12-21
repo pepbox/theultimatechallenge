@@ -6,7 +6,7 @@ const Admin = require('../../adminstrators/admin/models/adminSchema');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const sharp = require('sharp');
-const { uploadFile } = require('../../../services/s3/s3Service');
+const { uploadFile } = require('../../../services/storage/storageService');
 
 // Helper function to emit all teams data to admin
 const emitAllTeamsData = async (sessionId, io) => {

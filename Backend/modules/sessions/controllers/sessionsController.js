@@ -6,7 +6,7 @@ const Admin = require('../../adminstrators/admin/models/adminSchema');
 const axios = require('axios');
 const Player = require('../../theUltimateChallenge/models/playerSchema');
 const Team = require('../../theUltimateChallenge/models/teamSchema');
-const { listObjects, deleteFile } = require('../../../services/s3/s3Service');
+const { listObjects, deleteFile } = require('../../../services/storage/storageService');
 
 const createSession = async (req, res) => {
     try {

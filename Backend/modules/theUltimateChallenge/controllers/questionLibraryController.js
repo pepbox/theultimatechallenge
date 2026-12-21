@@ -1,7 +1,7 @@
 const Question = require('../models/questionSchema');
 const QuestionFolder = require('../models/questionFolderSchema');
 const TheUltimateChallenge = require('../models/TheUltimateChallenge');
-const { uploadFile } = require('../../../services/s3/s3Service');
+const { uploadFile } = require('../../../services/storage/storageService');
 const jwt = require('jsonwebtoken');
 const path = require('path');
 const { v4: uuidv4 } = require('crypto');

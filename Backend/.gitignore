@@ -1,3 +1,5 @@
 .env
 .env.*
 node_modules
+# storage migration reports (contain player names)
+scripts/s3-to-gcs-report-*.json

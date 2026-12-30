@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
-import { Pencil, Lock, Eye, X, ChevronUp, ChevronDown } from "lucide-react";
+import { Pencil, Lock, Eye, X, ChevronUp, ChevronDown, Trash2 } from "lucide-react";
 import { getSocket } from "../../../services/sockets/admin";
 
 // Import popup components
@@ -10,6 +10,8 @@ import { ArrowDownward, ArrowUpward } from "@mui/icons-material";
 import { forwardRef } from "react";
 import { useImperativeHandle } from "react";
 import TeamInfoModal from "./TeamInfoModal";
+import { DeleteTeamPopup } from "./Popups";
+import axios from "axios";
 
 const Table = forwardRef(
   (
@@ -21,6 +23,7 @@ const Table = forwardRef(
       maxGameLevels,
       selectedLevels = [],
       onTeamsCountUpdate,
+      canDeleteTeams = false,
     },
     ref
   ) => {
@@ -34,6 +37,9 @@ const Table = forwardRef(
     const [activeTeamInfo, setActiveTeamInfo] = useState(null);
 
     const [selectedTeam, setSelectedTeam] = useState(null);
+    const [teamToDelete, setTeamToDelete] = useState(null);
+    const [isDeletingTeam, setIsDeletingTeam] = useState(false);
+    const [deleteTeamError, setDeleteTeamError] = useState("");
     const [loading, setLoading] = useState(false);
     const [sortConfig, setSortConfig] = useState({
       key: "name",
@@ -246,6 +252,33 @@ const Table = forwardRef(
       setShowSubmissionModal(true);
     };
 
+    const handleOpenDeleteTeam = (team) => {
+      setDeleteTeamError("");
+      setTeamToDelete(team);
+    };
+
+    const handleDeleteTeam = async () => {
+      setIsDeletingTeam(true);
+      setDeleteTeamError("");
+      try {
+        await axios.delete(
+          `${import.meta.env.VITE_BACKEND_BASE_URL}/api/v1/admin/teams/${teamToDelete.id}`,
+          { withCredentials: true }
+        );
+        const remaining = teamData.filter((t) => t.id !== teamToDelete.id);
+        setTeamData(remaining);
+        onTeamsCountUpdate?.(
+          remaining.length,
+          remaining.filter((t) => t.players > 0).length
+        );
+        setTeamToDelete(null);
+      } catch (error) {
+        setDeleteTeamError(error.response?.data?.error || "Failed to delete team");
+      } finally {
+        setIsDeletingTeam(false);
+      }
+    };
+
     const closeAllModals = () => {
       setShowEditModal(false);
       setShowStatusModal(false);
@@ -358,6 +391,7 @@ const Table = forwardRef(
                         : sortedTeamData.length - index}
                     </td>
                     <td className="px-2">
+                      <div className="flex justify-center items-center">
                       <div
                         onClick={() =>
                           handleShowTeamInfo({
@@ -368,6 +402,17 @@ const Table = forwardRef(
                         className="flex justify-center items-center h-16 cursor-pointer rounded-l-2xl text-[14px] underline"
                       >
                         {team.name}
+                      </div>
+                      {canDeleteTeams && team.players === 0 && (
+                        <button
+                          onClick={() => handleOpenDeleteTeam(team)}
+                          className="ml-2 p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                          title="Delete team (no players)"
+                          aria-label={`Delete ${team.name}`}
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
                       </div>
                     </td>
                     <td className="px-2">
@@ -481,8 +526,18 @@ const Table = forwardRef(
                   >
                     {team.name}
                   </div>
-                  <div className="text-sm text-gray-600">
+                  <div className="flex items-center text-sm text-gray-600">
                     {team.players} players
+                    {canDeleteTeams && team.players === 0 && (
+                      <button
+                        onClick={() => handleOpenDeleteTeam(team)}
+                        className="ml-2 p-1.5 text-red-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                        title="Delete team (no players)"
+                        aria-label={`Delete ${team.name}`}
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -552,6 +607,14 @@ const Table = forwardRef(
             ))}
           </div>
         </div>
+
+        <DeleteTeamPopup
+          team={teamToDelete}
+          error={deleteTeamError}
+          isDeleting={isDeletingTeam}
+          onClose={() => setTeamToDelete(null)}
+          onConfirm={handleDeleteTeam}
+        />
 
         {/* Edit Score Modal */}
         {showEditModal && (

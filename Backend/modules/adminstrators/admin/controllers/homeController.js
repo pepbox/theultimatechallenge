@@ -4,6 +4,7 @@ const Player = require('../../../theUltimateChallenge/models/playerSchema');
 const TheUltimateChallenge = require('../../../theUltimateChallenge/models/TheUltimateChallenge');
 const Question = require('../../../theUltimateChallenge/models/questionSchema');
 const jwt = require('jsonwebtoken');
+const { normalizeCustomTeamNames } = require('../../../theUltimateChallenge/utils/teamNames');
 const archiver = require('archiver');
 const { listObjects, getFileStream, uploadFile, downloadFile, getKeyCandidatesFromUrl } = require('../../../../services/storage/storageService');
 
@@ -168,7 +169,8 @@ const getGameSettingsData = async (req, res) => {
                 selectedLevels,
                 numQuestionsSelected,
                 numTeamsCreated,
-                numTeamsJoined
+                numTeamsJoined,
+                teamFormationGame: session.teamFormationGame || false
             }
         });
     }
@@ -521,7 +523,7 @@ const createTeams = async (req, res) => {
             return res.status(401).json({ error: 'Admin token missing' });
         }
 
-        const { sessionId, type = 'number', count, colors } = req.body;
+        const { sessionId, type = 'number', count, colors, names } = req.body;
         if (!sessionId || !mongoose.Types.ObjectId.isValid(sessionId)) {
             return res.status(400).json({ error: 'Valid sessionId is required' });
         }
@@ -537,6 +539,13 @@ const createTeams = async (req, res) => {
                 return res.status(400).json({ error: 'colors array is required for color team type' });
             }
             teamNamesToCreate = colors;
+        } else if (type === 'custom') {
+            const currentTeams = await Team.find({ session: sessionId }).select('name').lean();
+            const result = normalizeCustomTeamNames(names, currentTeams.map(t => t.name));
+            if (result.error) {
+                return res.status(400).json({ error: result.error });
+            }
+            teamNamesToCreate = result.names;
         } else {
             const numTeamsToCreate = Number(count);
             if (!count || isNaN(numTeamsToCreate) || numTeamsToCreate < 1) {
@@ -566,7 +575,8 @@ const createTeams = async (req, res) => {
         const existingNames = new Set(existingTeams.map(t => t.name));
 
         // Determine target total teams count and update session.numberOfTeams
-        const newTotalTeamsCount = existingTeams.length + teamNamesToCreate.length;
+        const newTeamNames = new Set(teamNamesToCreate.filter(name => !existingNames.has(name)));
+        const newTotalTeamsCount = existingTeams.length + newTeamNames.size;
         session.numberOfTeams = newTotalTeamsCount;
         await session.save();
 
@@ -616,6 +626,79 @@ const createTeams = async (req, res) => {
     } catch (error) {
         console.error('createTeams error:', error);
         return res.status(500).json({ error: error.message || 'Failed to create teams' });
+    }
+};
+
+// Delete a team that no player has joined yet
+const deleteTeam = async (req, res) => {
+    try {
+        const token = getAdminToken(req);
+        if (!token) {
+            return res.status(401).json({ error: 'Admin token missing' });
+        }
+
+        let decoded;
+        try {
+            decoded = jwt.verify(token, process.env.JWT_SECRET);
+        } catch (_) {
+            return res.status(401).json({ error: 'Invalid or expired token' });
+        }
+
+        const { teamId } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(teamId)) {
+            return res.status(400).json({ error: 'Valid teamId is required' });
+        }
+
+        const team = await Team.findById(teamId).lean();
+        if (!team) {
+            return res.status(404).json({ error: 'Team not found' });
+        }
+
+        const sessionId = team.session.toString();
+        // Superadmin tokens aren't tied to one session.
+        if (!decoded.isSuperAdmin && decoded.sessionId?.toString() !== sessionId) {
+            return res.status(403).json({ error: 'This team belongs to another session' });
+        }
+
+        const session = await TheUltimateChallenge.findById(sessionId).select('teamFormationGame').lean();
+        if (!session) {
+            return res.status(404).json({ error: 'Session not found' });
+        }
+        // Team Formation adds players to these teams by ID later, so they must keep existing.
+        if (session.teamFormationGame) {
+            return res.status(409).json({ error: "Teams created by Team Formation can't be deleted here." });
+        }
+
+        const joinedMessage = `Players have already joined "${team.name}", so it can't be deleted.`;
+        if (await Player.exists({ team: teamId })) {
+            return res.status(409).json({ error: joinedMessage });
+        }
+
+        await Team.deleteOne({ _id: teamId });
+
+        // A player may have joined between the check and the delete: put the team back.
+        if (await Player.exists({ team: teamId })) {
+            await Team.create(team);
+            return res.status(409).json({ error: joinedMessage });
+        }
+
+        // Lower the team limit by one, so a login page that was already open can't
+        // re-create the deleted team.
+        await TheUltimateChallenge.updateOne(
+            { _id: sessionId, numberOfTeams: { $gt: 0 } },
+            { $inc: { numberOfTeams: -1 } }
+        );
+
+        const io = req.app.get('socketService');
+        if (io) {
+            const { emitAllTeamsData } = require('../../../theUltimateChallenge/controllers/loginController');
+            await emitAllTeamsData(sessionId, io);
+        }
+
+        return res.status(200).json({ success: true, message: `Team "${team.name}" deleted` });
+    } catch (error) {
+        console.error('deleteTeam error:', error);
+        return res.status(500).json({ error: error.message || 'Failed to delete team' });
     }
 };
 
@@ -675,5 +758,6 @@ module.exports = {
     updateSessionBranding, 
     getPopulatedQuestionsForSession,
     createTeams,
+    deleteTeam,
     getPendingVerifications
 };

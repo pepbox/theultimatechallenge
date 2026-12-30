@@ -64,7 +64,7 @@ const EditScoreModal = ({ team, onClose }) => {
         {/* Modal Header */}
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold text-gray-800">
-            Edit Score - Team {team?.name}
+            Edit Score - {team?.name}
           </h2>
           <button
             onClick={onClose}

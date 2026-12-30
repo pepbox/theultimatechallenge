@@ -81,11 +81,6 @@ const emitAllTeamsData = async (sessionId, io) => {
       model: 'Question',
     });
 
-    if (!teams || teams.length === 0) {
-      console.error('No teams found for session:', sessionId);
-      return;
-    }
-
     // Fetch players for each team and format data
     const teamData = await Promise.all(
       teams.map(async (team) => {
@@ -267,7 +262,7 @@ const joinSession = async (req, res) => {
       if (existingTeamsCount >= session.numberOfTeams) {
         return res.status(400).json({
           success: false,
-          message: `Maximum number of teams (${session.numberOfTeams}) reached`
+          message: `"${teamName}" is not available. Please refresh the page and choose another team.`
         });
       }
 
@@ -288,6 +283,15 @@ const joinSession = async (req, res) => {
       isCaption: isCaptain,
       socketId
     });
+
+    // The admin may have deleted this (empty) team while the player was joining
+    if (!(await Team.exists({ _id: team._id }))) {
+      await Player.deleteOne({ _id: player._id });
+      return res.status(409).json({
+        success: false,
+        message: `"${teamName}" is not available. Please refresh the page and choose another team.`
+      });
+    }
 
     // Count total teams and players for the session
     const totalTeams = await Team.countDocuments({ session: sessionId });
@@ -477,6 +481,7 @@ const restoreCookie = async (req, res) => {
 }
 
 module.exports = {
+  emitAllTeamsData,
   getNumberOfTeams,
   joinSession,
   updateSocketId,

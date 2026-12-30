@@ -97,7 +97,7 @@ const LeaderBoard = ({ isTimerOpen, sessionId }) => {
     const headerClass =
       "text-center font-bold text-sm sm:text-base lg:text-lg my-2 font-sans";
     const teamNameClass =
-      "text-xs sm:text-sm md:text-base lg:text-lg xl:text-xl text-center break-words";
+      "text-xs sm:text-sm md:text-base lg:text-lg xl:text-xl text-center break-words line-clamp-2";
     const scoreClass = "text-[10px] sm:text-xs md:text-sm text-center";
     const crownContainerClass =
       "flex justify-between items-start mt-4 sm:mt-6 lg:mt-10 px-2 sm:px-4 lg:px-6 relative h-2/3 w-full";

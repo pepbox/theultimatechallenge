@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { X } from "lucide-react";
 // import useSessionManagement from "../../../hooks/admin/useSessionManagement";
 // import useAdminAuth from "../../../hooks/admin/useAuth";
 
@@ -84,8 +85,13 @@ export const GameStatusChangePopup = ({ isOpen, onClose, onConfirm, numQuestions
   );
 };
 
+const CUSTOM_TEAM_NAME_MAX = 30;
+
 export const CreateTeamsPopup = ({ isOpen, onClose, onConfirm }) => {
-  const [type, setType] = useState("number"); // "number" or "color"
+  const [type, setType] = useState("number"); // "number", "color" or "custom"
+  const [customNames, setCustomNames] = useState([]);
+  const [customNameInput, setCustomNameInput] = useState("");
+  const [isCreating, setIsCreating] = useState(false);
   const [count, setCount] = useState("5");
   const [selectedColors, setSelectedColors] = useState([]);
   const [error, setError] = useState("");
@@ -95,7 +101,50 @@ export const CreateTeamsPopup = ({ isOpen, onClose, onConfirm }) => {
     "Purple", "Maroon", "Light Blue", "Silver", "Brown", "Indigo", "Olive Green"
   ];
 
+  // Start with an empty custom list each time the popup opens
+  useEffect(() => {
+    if (isOpen) {
+      setCustomNames([]);
+      setCustomNameInput("");
+      setError("");
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
+
+  // Adds the typed name to the list. Returns the new list, or null if the name is invalid.
+  const addCustomName = () => {
+    const name = customNameInput.trim().replace(/\s+/g, " ");
+    if (!name) return customNames;
+    if (name.length > CUSTOM_TEAM_NAME_MAX) {
+      setError(`Team names can be at most ${CUSTOM_TEAM_NAME_MAX} characters`);
+      return null;
+    }
+    if (customNames.some((n) => n.toLowerCase() === name.toLowerCase())) {
+      setError(`"${name}" is already in the list`);
+      return null;
+    }
+    const next = [...customNames, name];
+    setCustomNames(next);
+    setCustomNameInput("");
+    setError("");
+    return next;
+  };
+
+  const removeCustomName = (name) => {
+    setError("");
+    setCustomNames(customNames.filter((n) => n !== name));
+  };
+
+  const submit = async (payload) => {
+    setError("");
+    setIsCreating(true);
+    try {
+      await onConfirm(payload);
+    } finally {
+      setIsCreating(false);
+    }
+  };
 
   const toggleColor = (color) => {
     setError("");
@@ -122,21 +171,28 @@ export const CreateTeamsPopup = ({ isOpen, onClose, onConfirm }) => {
         setError("Please enter a number between 1 and 100");
         return;
       }
-      setError("");
-      onConfirm({ type: "number", count: num });
+      submit({ type: "number", count: num });
+    } else if (type === "custom") {
+      // Include a name that was typed but not added yet
+      const names = addCustomName();
+      if (!names) return;
+      if (names.length === 0) {
+        setError("Please add at least one team name");
+        return;
+      }
+      submit({ type: "custom", names });
     } else {
       if (selectedColors.length === 0) {
         setError("Please select at least one color");
         return;
       }
-      setError("");
-      onConfirm({ type: "color", colors: selectedColors });
+      submit({ type: "color", colors: selectedColors });
     }
   };
 
   return (
     <div className="fixed inset-0 flex items-center justify-center bg-slate-50/50 z-50 backdrop-blur-[1px]">
-      <div className={`bg-white rounded-xl p-6 shadow-lg border border-gray-100 font-sans transition-all duration-300 ${type === "color" ? "w-[440px]" : "w-80"}`}>
+      <div className={`bg-white rounded-xl p-6 shadow-lg border border-gray-100 font-sans transition-all duration-300 max-w-[95vw] ${type === "number" ? "w-80" : "w-[440px]"}`}>
         <h2 className="text-xl font-bold text-center mb-2 text-gray-900 font-sans">
           Create Teams
         </h2>
@@ -154,6 +210,12 @@ export const CreateTeamsPopup = ({ isOpen, onClose, onConfirm }) => {
             className={`flex-1 py-1.5 rounded-md text-center transition-all ${type === "color" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-900"}`}
           >
             Color-based
+          </button>
+          <button
+            onClick={() => { setType("custom"); setError(""); }}
+            className={`flex-1 py-1.5 rounded-md text-center transition-all ${type === "custom" ? "bg-white text-gray-900 shadow-sm" : "text-gray-500 hover:text-gray-900"}`}
+          >
+            Custom Names
           </button>
         </div>
 
@@ -173,6 +235,63 @@ export const CreateTeamsPopup = ({ isOpen, onClose, onConfirm }) => {
                 className="w-full px-3 py-2 border rounded-lg border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#FCA61E] text-center text-lg font-bold font-mono"
               />
             </div>
+          </div>
+        ) : type === "custom" ? (
+          <div className="mb-4">
+            <p className="text-center text-xs text-gray-500 mb-3 font-sans">
+              Type a team name and press Add. Players will see names exactly as typed.
+            </p>
+
+            <div className="flex gap-2">
+              <input
+                type="text"
+                autoFocus
+                aria-label="Team name"
+                placeholder="Team name"
+                value={customNameInput}
+                maxLength={CUSTOM_TEAM_NAME_MAX}
+                onChange={(e) => { setCustomNameInput(e.target.value); setError(""); }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    addCustomName();
+                  }
+                }}
+                className="flex-1 min-w-0 px-3 py-2 border rounded-lg border-gray-300 focus:outline-none focus:ring-2 focus:ring-[#FCA61E] text-sm"
+              />
+              <button
+                onClick={addCustomName}
+                disabled={!customNameInput.trim()}
+                className="px-4 py-2 bg-black text-white rounded-lg text-sm font-medium hover:bg-gray-800 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed"
+              >
+                Add
+              </button>
+            </div>
+            <div className="flex justify-between text-[11px] text-gray-400 mt-1 mb-2 px-1">
+              <span>{customNames.length} team{customNames.length === 1 ? "" : "s"} in list</span>
+              <span>{customNameInput.length}/{CUSTOM_TEAM_NAME_MAX}</span>
+            </div>
+
+            {customNames.length > 0 && (
+              <ol className="flex flex-col gap-2 max-h-[220px] overflow-y-auto pr-1">
+                {customNames.map((name, index) => (
+                  <li
+                    key={name}
+                    className="flex items-center gap-2 pl-3 pr-1 py-1 border border-gray-200 rounded-lg text-sm"
+                  >
+                    <span className="text-gray-400 text-xs min-w-5">{index + 1}.</span>
+                    <span className="flex-1 min-w-0 break-words font-semibold text-gray-800">{name}</span>
+                    <button
+                      onClick={() => removeCustomName(name)}
+                      aria-label={`Remove ${name}`}
+                      className="p-1.5 text-gray-400 hover:text-red-600 rounded-lg transition-colors"
+                    >
+                      <X size={14} />
+                    </button>
+                  </li>
+                ))}
+              </ol>
+            )}
           </div>
         ) : (
           <div>
@@ -230,14 +349,47 @@ export const CreateTeamsPopup = ({ isOpen, onClose, onConfirm }) => {
         <div className="flex justify-between gap-4">
           <button
             onClick={handleSubmit}
-            className="flex-1 bg-[#FCA61E] hover:bg-[#e09115] text-white py-2.5 rounded-lg font-medium transition-colors text-sm font-sans"
+            disabled={isCreating}
+            className="flex-1 bg-[#FCA61E] hover:bg-[#e09115] text-white py-2.5 rounded-lg font-medium transition-colors text-sm font-sans disabled:opacity-60"
           >
-            Create
+            {isCreating ? "Creating..." : "Create"}
           </button>
 
           <button
             onClick={onClose}
             className="flex-1 border border-gray-300 py-2.5 rounded-lg font-medium hover:bg-gray-50 transition-colors text-sm text-gray-700 font-sans"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export const DeleteTeamPopup = ({ team, error, isDeleting, onClose, onConfirm }) => {
+  if (!team) return null;
+
+  return (
+    <div className="fixed inset-0 flex items-center justify-center bg-slate-50/50 z-50 backdrop-blur-[1px]">
+      <div className="bg-white rounded-xl p-6 w-80 max-w-[95vw] shadow-lg border border-gray-100 font-sans">
+        <h2 className="text-xl font-bold text-center mb-2 text-gray-900">Delete Team</h2>
+        <p className="text-center text-sm text-gray-600 mb-6 break-words">
+          Are you sure you want to delete <strong>{team.name}</strong>? It has no players.
+        </p>
+        {error && <p className="text-red-500 text-xs mb-4 text-center">{error}</p>}
+        <div className="flex justify-between gap-4">
+          <button
+            onClick={onConfirm}
+            disabled={isDeleting}
+            className="flex-1 bg-red-600 hover:bg-red-700 text-white py-2.5 rounded-lg font-medium transition-colors text-sm disabled:opacity-60"
+          >
+            {isDeleting ? "Deleting..." : "Delete"}
+          </button>
+          <button
+            onClick={onClose}
+            disabled={isDeleting}
+            className="flex-1 border border-gray-300 py-2.5 rounded-lg font-medium hover:bg-gray-50 transition-colors text-sm text-gray-700"
           >
             Cancel
           </button>

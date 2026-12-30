@@ -8,6 +8,9 @@ import defaultLogo from "../../../assets/images/dashboard/Ultimate Team Challeng
 function Header({ teamData }) {
     const [task, setTask] = useState({})
     const {sessionId} = useParams();
+    // Longer names need more width than the gap between the score and level pills,
+    // so they start below the pills in a slightly taller box.
+    const isLongName = teamData.teamInfo.name.length > 10;
     function getQuestionStatsByLevel(questions, level) {
         const levelQuestions = questions.filter(q => q.level === level);
         const availableCount = levelQuestions.filter(q => q.status !== "available").length;
@@ -59,8 +62,8 @@ function Header({ teamData }) {
                         />
                     </div>
                 </div>
-                <div className='absolute top-[100px] left-1/2 -translate-x-1/2  w-[153px] h-[47px] rounded-b-[20px]  flex flex-col  bg-gradient-to-t from-[#595297]/60 to-[#23203E/70] backdrop-blur-[10px] border-b-[1px] border-white  '>
-                    <h1 className='h-[24px] mt-1 mx-auto font-semibold text-[14px]' style={{ fontFamily: '"B612 Mono", monospace' }}>{teamData.teamInfo.name}</h1>
+                <div className={`absolute top-[100px] left-1/2 -translate-x-1/2  w-[153px] ${isLongName ? 'h-[58px] pt-[12px]' : 'h-[47px]'} rounded-b-[20px]  flex flex-col  bg-gradient-to-t from-[#595297]/60 to-[#23203E/70] backdrop-blur-[10px] border-b-[1px] border-white`}>
+                    <h1 className={`h-[24px] w-full px-2 mt-1 mx-auto font-semibold flex items-center justify-center text-center ${isLongName ? 'text-[10px] leading-[11px]' : 'text-[14px]'}`} style={{ fontFamily: '"B612 Mono", monospace' }}><span className='line-clamp-2 break-words min-w-0'>{teamData.teamInfo.name}</span></h1>
                     <h1 className='w-[94px] h-[24px] mt-0.5 text-xs mx-auto flex justify-center' style={{ fontFamily: '"B612 Mono", monospace' }}>{`Tasks- ${task.availableQuestions}/${task.totalQuestions}`}</h1>
                 </div>
             </header></>

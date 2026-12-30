@@ -237,7 +237,7 @@ const StatusModal = ({ team, onClose, transactionsEnabled }) => {
               Update Playing Status
             </h2>
             <p className="text-sm text-gray-600 mt-1">
-              Team {team?.name} - Tap on a number to toggle game status.
+              {team?.name} - Tap on a number to toggle game status.
             </p>
             {hasChanges && (
               <p className="text-sm text-blue-600 mt-1 font-medium">

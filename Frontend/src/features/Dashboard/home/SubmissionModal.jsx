@@ -87,7 +87,7 @@ function SubmissionModal({ team, onClose, socket }) {
         {/* Header */}
         <div className="flex justify-between items-center mb-4">
           <h2 className="text-white text-lg sm:text-2xl font-bold font-sans tracking-tight">
-            Questions for Team {team.name}
+            Questions for {team.name}
           </h2>
           <button
             onClick={onClose}

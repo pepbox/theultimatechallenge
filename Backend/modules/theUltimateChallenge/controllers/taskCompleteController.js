@@ -7,6 +7,7 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const sharp = require('sharp');
 const { uploadFile } = require('../../../services/storage/storageService');
+const { toSafeFileNamePart } = require('../utils/teamNames');
 
 // Helper function to emit all teams data to admin
 const emitAllTeamsData = async (sessionId, io) => {
@@ -234,7 +235,7 @@ const uploadFileAnswer = async (req, res) => {
     const file = req.file;
     const fileExtension = file.originalname.split('.').pop();
     const uniqueId = crypto.randomBytes(8).toString('hex');
-    const s3Key = `answers/${player.session}/Team-${team.name}-Player-${player.name}-${uniqueId}.${fileExtension}`;
+    const s3Key = `answers/${player.session}/Team-${toSafeFileNamePart(team.name)}-Player-${toSafeFileNamePart(player.name)}-${uniqueId}.${fileExtension}`;
     // Optional: If you want to emit progress via Socket.IO to the client
     const io = req.app.get("socketService");
     const socketId = req.headers['x-socket-id']; // Client should send their socket ID

@@ -59,6 +59,8 @@ function Layout() {
   const [numQuestionsSelected, setNumQuestionsSelected] = useState(0);
   const [numTeamsCreated, setNumTeamsCreated] = useState(0);
   const [numTeamsJoined, setNumTeamsJoined] = useState(0);
+  // Teams made by Team Formation can't be deleted from here
+  const [canDeleteTeams, setCanDeleteTeams] = useState(false);
   const [selectedLevels, setSelectedLevels] = useState([]);
 
   // Pending changes
@@ -161,6 +163,7 @@ function Layout() {
           numQuestionsSelected,
           numTeamsCreated,
           numTeamsJoined,
+          teamFormationGame,
           gameTitle,
         } = response.data.data;
         gameStatus.current = isPaused;
@@ -171,6 +174,7 @@ function Layout() {
         setNumQuestionsSelected(numQuestionsSelected || 0);
         setNumTeamsCreated(numTeamsCreated || 0);
         setNumTeamsJoined(numTeamsJoined || 0);
+        setCanDeleteTeams(!teamFormationGame);
         setSessionInfo({
           sessionId: sessionId,
           adminName: adminName || "Admin",
@@ -713,6 +717,7 @@ function Layout() {
             maxGameLevels={maxGameLevels}
             selectedLevels={selectedLevels}
             onTeamsCountUpdate={handleTeamsCountUpdate}
+            canDeleteTeams={canDeleteTeams}
           />
         </div>
         <div className="w-full sm:w-2/3 md:w-1/2 lg:w-1/4 flex flex-col gap-4 font-sans">
